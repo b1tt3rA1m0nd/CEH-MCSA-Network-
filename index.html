@@ -257,9 +257,13 @@ h2{font-size:1.18rem}
  #lb{padding:12px}
  #lb img{max-width:calc(100vw - 24px)}
  .ttsctrl select{font-size:16px;max-width:100%}
+ .ttsbar{padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px;margin:22px 0 0}
+ .ttsbar .ttsctrl{justify-content:flex-start}
 }
 .ttsctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
 .ttsctrl select{background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:5px 8px;font:inherit;max-width:180px}
+.ttsbar{position:sticky;bottom:0;z-index:28;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:28px -4px 0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 -6px 22px rgba(0,0,0,.14)}
+.ttsbar .ttsctrl{flex:1;min-width:0;justify-content:flex-end}
 #exitfs{display:none;position:fixed;top:10px;right:10px;z-index:70}
 body.fs #topbar,body.fs #sidebar{display:none}
 body.side-hidden #sidebar{display:none}
@@ -582,22 +586,26 @@ function viewLesson(v, id){
   v.innerHTML = `<div class="crumb"><a href="#/day/${d.id}">Day ${d.n} · ${esc(d.title)}</a> · Lesson ${k + 1} of ${d.lessons.length}</div>
   <header class="lhead"><h1>${esc(l.title)}</h1>
    <div class="lmeta"><span>about ${l.min} min</span><span>${l.quiz.length}-question quiz</span><span id="lstatus"></span></div>
-   <div class="rowbtns" style="margin:6px 0 12px"><button class="btn ghost sm" id="ttsbtn" type="button" aria-pressed="false">🔊 Read lesson aloud</button><button class="btn ghost sm" id="ttspause" type="button" aria-pressed="false" style="display:none">⏸ Pause</button><span class="ttsctrl" id="ttsctrl"><label for="ttsvoice">Voice</label><select id="ttsvoice" aria-label="Voice"></select><label for="ttsrate">Speed</label><select id="ttsrate" aria-label="Reading speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></span></div>
   </header>
   <article class="content">${l.html}</article>
   <div class="aftercontent"><button class="btn ghost" id="markbtn" type="button"></button></div>
   <section class="quiz" id="quiz"><h2>Quick check</h2><p class="qsub">Pick one option per question. You get instant feedback and the explanation. Your best score is saved in this browser. Score 80% or more to mark the lesson complete.</p><div id="qbox"></div><div class="qres" id="qres" hidden></div></section>
-  <nav class="pager">${prev ? `<a class="btn ghost" href="#/lesson/${prev}">← Previous lesson</a>` : `<a class="btn ghost" href="#/day/${d.id}">← Day overview</a>`}${next ? `<a class="btn" href="#/lesson/${next}">Next lesson →</a>` : (C.exam ? `<a class="btn" href="#/exam">Final Exam →</a>` : '')}</nav>`;
+  <nav class="pager">${prev ? `<a class="btn ghost" href="#/lesson/${prev}">← Previous lesson</a>` : `<a class="btn ghost" href="#/day/${d.id}">← Day overview</a>`}${next ? `<a class="btn" href="#/lesson/${next}">Next lesson →</a>` : (C.exam ? `<a class="btn" href="#/exam">Final Exam →</a>` : '')}</nav>
+  <div class="ttsbar" id="ttsbar" role="region" aria-label="Read aloud player">
+   <button class="btn sm" id="ttsbtn" type="button" aria-pressed="false">🔊 Read aloud</button>
+   <button class="btn ghost sm" id="ttspause" type="button" aria-pressed="false" style="display:none">⏸ Pause</button>
+   <span class="ttsctrl" id="ttsctrl"><label for="ttsvoice">Voice</label><select id="ttsvoice" aria-label="Voice"></select><label for="ttsrate">Speed</label><select id="ttsrate" aria-label="Reading speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></span>
+  </div>`;
   hydrateFigures(v); wrapCode(v); wrapTables(v); hydrateDemos(v);
   const tb = $('#ttsbtn', v), pb = $('#ttspause', v);
   let speaking = false, ttsPaused = false;
   function ttsReset(){
     speaking = false; ttsPaused = false;
-    tb.textContent = '🔊 Read lesson aloud'; tb.setAttribute('aria-pressed', 'false');
+    tb.textContent = '🔊 Read aloud'; tb.setAttribute('aria-pressed', 'false');
     pb.style.display = 'none'; pb.textContent = '⏸ Pause'; pb.setAttribute('aria-pressed', 'false');
   }
   const ctrl = $('#ttsctrl', v), vs = $('#ttsvoice', v), rs = $('#ttsrate', v);
-  if (!ttsOK){ tb.style.display = 'none'; ctrl.style.display = 'none'; pb.style.display = 'none'; }
+  if (!ttsOK){ const bar = $('#ttsbar', v); if (bar) bar.style.display = 'none'; }
   else {
     ttsFillVoices(vs);
     rs.value = String(ttsPref().rate || 1);
