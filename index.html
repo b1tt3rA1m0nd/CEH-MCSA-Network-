@@ -119,6 +119,8 @@ h2{font-size:1.18rem}
 .copybtn{position:absolute;top:7px;right:7px;background:rgba(255,255,255,.1);color:#dbe6f3;border:1px solid rgba(255,255,255,.18);border-radius:6px;font-size:.68rem;padding:3px 8px;cursor:pointer;font-family:inherit}
 .copybtn:hover{background:rgba(255,255,255,.2)}
 .content table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.87em}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1em 0}
+.tablewrap table{margin:0;min-width:max(100%,520px)}
 .content th,.content td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
 .content th{background:var(--surface2)}
 .callout{border-left:4px solid var(--accent);background:var(--accent-bg);padding:10px 14px;border-radius:8px;margin:1.1em 0}
@@ -213,10 +215,46 @@ h2{font-size:1.18rem}
 @media (max-width: 980px){
  #menu{display:inline-flex}
  #sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-105%);transition:transform .2s ease;z-index:60;width:min(320px,86vw);box-shadow:0 0 40px rgba(0,0,0,.3)}
+ body.nav-open{overflow:hidden}
  body.nav-open #sidebar{transform:none}
  body.nav-open #scrim{display:block}
  #view{padding:18px 14px 80px}
  .deckprog{width:110px}
+}
+@media (max-width: 560px){
+ body{font-size:15px}
+ #topbar{padding:8px 12px;gap:8px}
+ .iconbtn{padding:8px 10px}
+ #view{padding:14px 12px calc(80px + env(safe-area-inset-bottom))}
+ h1{font-size:1.38rem;overflow-wrap:anywhere}
+ .content h2{font-size:1.1rem}
+ .side a{padding:9px 10px;font-size:.9rem}
+ .llist a{padding:7px 8px 7px 12px;font-size:.82rem}
+ .daycard,.testcard{padding:13px 14px}
+ .lessonlist a{padding:10px 11px}
+ .content{font-size:.97rem}
+ .content pre{padding:12px 12px;font-size:.78rem;max-width:100%}
+ .content table{font-size:.84em}
+ .callout{padding:9px 12px}
+ .figbox{padding:0 8px}
+ .figgrid{grid-template-columns:1fr;gap:10px}
+ .figgrid img{width:100%;height:auto;max-height:240px;object-fit:contain}
+ .qcard{padding:12px}
+ .opt{padding:10px}
+ .testbar{bottom:8px;padding:8px 10px;flex-wrap:wrap;gap:8px}
+ .demo{padding:12px 12px}
+ .demo-row label.wide{min-width:0;width:100%}
+ .demo-row input,.demo-row select{font-size:16px}
+ .fcard{padding:18px 16px;min-height:180px}
+ .fq{font-size:1.05rem}
+ .fa{font-size:.95rem}
+ .deckbook{font-size:1rem}
+ .deckrow{flex-wrap:wrap;gap:8px}
+ .deckprog{width:100%}
+ .dhead{align-items:flex-start}
+ .stats{grid-template-columns:repeat(2,1fr)}
+ #lb{padding:12px}
+ #lb img{max-width:calc(100vw - 24px)}
 }
 </style>
 </head>
@@ -332,6 +370,13 @@ function wrapCode(root){
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, fb); else fb();
     });
     w.appendChild(b);
+  });
+}
+function wrapTables(root){
+  $$('.content table', root).forEach(t => {
+    if (t.parentElement && t.parentElement.classList.contains('tablewrap')) return;
+    const w = document.createElement('div'); w.className = 'tablewrap';
+    t.parentNode.insertBefore(w, t); w.appendChild(t);
   });
 }
 function hydrateDemos(root){
@@ -467,7 +512,7 @@ function viewLesson(v, id){
   <div class="aftercontent"><button class="btn ghost" id="markbtn" type="button"></button></div>
   <section class="quiz" id="quiz"><h2>Quick check</h2><p class="qsub">Pick one option per question. You get instant feedback and the explanation. Your best score is saved in this browser. Score 80% or more to mark the lesson complete.</p><div id="qbox"></div><div class="qres" id="qres" hidden></div></section>
   <nav class="pager">${prev ? `<a class="btn ghost" href="#/lesson/${prev}">← Previous lesson</a>` : `<a class="btn ghost" href="#/day/${d.id}">← Day overview</a>`}${next ? `<a class="btn" href="#/lesson/${next}">Next lesson →</a>` : (C.exam ? `<a class="btn" href="#/exam">Final Exam →</a>` : '')}</nav>`;
-  hydrateFigures(v); wrapCode(v); hydrateDemos(v);
+  hydrateFigures(v); wrapCode(v); wrapTables(v); hydrateDemos(v);
   const mb = $('#markbtn', v), st = $('#lstatus', v);
   function updateMark(){
     mb.textContent = S.done[id] ? '✓ Completed — click to undo' : 'Mark lesson complete';
