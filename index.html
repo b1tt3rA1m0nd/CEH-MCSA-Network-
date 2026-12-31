@@ -383,6 +383,41 @@ function hydrateDemos(root){
   $$('[data-demo]', root).forEach(el => { const fn = DEMOS[el.dataset.demo]; if (fn) fn(el); });
 }
 
+/* ---------- text to speech ---------- */
+const ttsOK = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
+let ttsToken = 0;
+function ttsStop(){ ttsToken++; if (ttsOK){ try { speechSynthesis.cancel(); } catch(e){} } }
+function ttsChunks(text, max){
+  const parts = text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+  const out = []; let cur = '';
+  for (const p of parts){
+    if (cur && cur.length + p.length > max){ out.push(cur.trim()); cur = p; }
+    else cur += p;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function ttsSpeak(text, token, onDone){
+  const chunks = ttsChunks(text, 180);
+  if (!chunks.length){ onDone(); return; }
+  const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+  const voice = voices.find(v => /^en([-_]|$)/i.test(v.lang)) || null;
+  let i = 0;
+  function next(){
+    if (token !== ttsToken) return;
+    const u = new SpeechSynthesisUtterance(chunks[i]);
+    if (voice) u.voice = voice;
+    u.lang = voice ? voice.lang : 'en-US';
+    const after = () => {
+      if (token !== ttsToken) return;
+      if (++i === chunks.length) onDone(); else next();
+    };
+    u.onend = after; u.onerror = after;
+    speechSynthesis.speak(u);
+  }
+  setTimeout(next, 30);
+}
+
 /* ---------- router ---------- */
 function route(){
   let h = (location.hash || '').replace(/^#\/?/, '');
@@ -394,6 +429,7 @@ function route(){
   const v = $('#view');
   document.body.classList.remove('nav-open');
   closeLb();
+  ttsStop();
   if (p[0] === 'day') viewDay(v, p[1]);
   else if (p[0] === 'lesson') viewLesson(v, p[1]);
   else if (p[0] === 'test') viewTest(v, p[1]);
@@ -507,12 +543,30 @@ function viewLesson(v, id){
   v.innerHTML = `<div class="crumb"><a href="#/day/${d.id}">Day ${d.n} · ${esc(d.title)}</a> · Lesson ${k + 1} of ${d.lessons.length}</div>
   <header class="lhead"><h1>${esc(l.title)}</h1>
    <div class="lmeta"><span>about ${l.min} min</span><span>${l.quiz.length}-question quiz</span><span id="lstatus"></span></div>
+   <div class="rowbtns" style="margin:6px 0 12px"><button class="btn ghost sm" id="ttsbtn" type="button" aria-pressed="false">🔊 Read lesson aloud</button></div>
   </header>
   <article class="content">${l.html}</article>
   <div class="aftercontent"><button class="btn ghost" id="markbtn" type="button"></button></div>
   <section class="quiz" id="quiz"><h2>Quick check</h2><p class="qsub">Pick one option per question. You get instant feedback and the explanation. Your best score is saved in this browser. Score 80% or more to mark the lesson complete.</p><div id="qbox"></div><div class="qres" id="qres" hidden></div></section>
   <nav class="pager">${prev ? `<a class="btn ghost" href="#/lesson/${prev}">← Previous lesson</a>` : `<a class="btn ghost" href="#/day/${d.id}">← Day overview</a>`}${next ? `<a class="btn" href="#/lesson/${next}">Next lesson →</a>` : (C.exam ? `<a class="btn" href="#/exam">Final Exam →</a>` : '')}</nav>`;
   hydrateFigures(v); wrapCode(v); wrapTables(v); hydrateDemos(v);
+  const tb = $('#ttsbtn', v);
+  let speaking = false;
+  function ttsReset(){ speaking = false; tb.textContent = '🔊 Read lesson aloud'; tb.setAttribute('aria-pressed', 'false'); }
+  if (!ttsOK){ tb.style.display = 'none'; }
+  else {
+    tb.onclick = () => {
+      if (speaking){ ttsStop(); ttsReset(); return; }
+      ttsStop();
+      const clone = $('.content', v).cloneNode(true);
+      clone.querySelectorAll('pre,.figbox,figure,button,script,style').forEach(n => n.remove());
+      const text = (l.title + '. ' + clone.textContent).replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      speaking = true; tb.textContent = '⏹ Stop reading'; tb.setAttribute('aria-pressed', 'true');
+      const tok = ++ttsToken;
+      ttsSpeak(text, tok, () => { if (tok === ttsToken) ttsReset(); });
+    };
+  }
   const mb = $('#markbtn', v), st = $('#lstatus', v);
   function updateMark(){
     mb.textContent = S.done[id] ? '✓ Completed — click to undo' : 'Mark lesson complete';
